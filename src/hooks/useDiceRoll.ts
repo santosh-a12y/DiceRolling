@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_DICE_COUNT, MIN_DICE_COUNT } from '../constants/diceConfig';
 import { DICE_FACE_THEMES, type DiceFaceValue } from '../constants/diceFaces';
-import type { DiceItem } from '../types/dice';
+import type { DiceItem, DiceRollAnimationMode } from '../types/dice';
 import { rollDieValue } from '../utils/diceUtils';
 import {
-  playDiceRollSound,
   playDiceSettleSound,
   stopDiceRollSound,
   triggerRollHaptic,
@@ -22,7 +21,10 @@ function createDiceItem(id: string, initialValue?: DiceFaceValue): DiceItem {
   };
 }
 
-export function useDiceRoll(soundEnabled: boolean) {
+export function useDiceRoll(
+  soundEnabled: boolean,
+  animationMode: DiceRollAnimationMode = 'full',
+) {
   const nextIdRef = useRef(2);
   const [dice, setDice] = useState<DiceItem[]>(() => [
     createDiceItem('die-1', 1),
@@ -34,14 +36,20 @@ export function useDiceRoll(soundEnabled: boolean) {
 
   const activeRollingIdsRef = useRef<Set<string>>(new Set());
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
+  const animationModeRef = useRef(animationMode);
+  animationModeRef.current = animationMode;
 
   useEffect(() => {
     return () => {
       activeRollingIdsRef.current.clear();
       if (safetyTimerRef.current) {
         clearTimeout(safetyTimerRef.current);
+      }
+      if (noneTimerRef.current) {
+        clearTimeout(noneTimerRef.current);
       }
       stopDiceRollSound();
     };
@@ -72,8 +80,9 @@ export function useDiceRoll(soundEnabled: boolean) {
 
     activeRollingIdsRef.current = new Set(unlockedIds);
 
+    // Play one consistent roll sound at start across all 3 animation modes
     if (soundEnabledRef.current) {
-      playDiceRollSound();
+      playDiceSettleSound();
     }
     triggerRollHaptic();
 
@@ -91,6 +100,23 @@ export function useDiceRoll(soundEnabled: boolean) {
         };
       }),
     );
+
+    if (animationModeRef.current === 'none') {
+      if (noneTimerRef.current) {
+        clearTimeout(noneTimerRef.current);
+      }
+      noneTimerRef.current = setTimeout(() => {
+        noneTimerRef.current = null;
+        activeRollingIdsRef.current.clear();
+        setDice(prev =>
+          prev.map(item =>
+            item.isRolling ? { ...item, isRolling: false } : item,
+          ),
+        );
+        triggerSettleHaptic();
+      }, 1000);
+      return;
+    }
 
     setRollSessionId(prev => prev + 1);
 
@@ -122,9 +148,6 @@ export function useDiceRoll(soundEnabled: boolean) {
           item.isRolling ? { ...item, isRolling: false } : item,
         ),
       );
-      if (soundEnabledRef.current) {
-        playDiceSettleSound();
-      }
       triggerSettleHaptic();
     }
   }, []);

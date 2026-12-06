@@ -9,6 +9,7 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import type { DiceDisplayMode } from '../../types/dice';
 import { DiceFace, type DiceFaceValue } from './DiceFace';
 
 export interface RollStepRequest {
@@ -25,6 +26,7 @@ interface DiceFaceCarouselProps {
   bottomSafePadding?: number;
   slotAFace: DiceFaceValue;
   slotBFace: DiceFaceValue;
+  displayMode?: DiceDisplayMode;
   isRolling: boolean;
   isAnimatingDie: boolean;
   sharedProgress: SharedValue<number>;
@@ -39,6 +41,7 @@ export function DiceFaceCarousel({
   bottomSafePadding = 0,
   slotAFace,
   slotBFace,
+  displayMode = 'dots',
   isRolling,
   isAnimatingDie,
   sharedProgress,
@@ -141,6 +144,7 @@ export function DiceFaceCarousel({
             height={height}
             topSafePadding={topSafePadding}
             bottomSafePadding={bottomSafePadding}
+            displayMode={displayMode}
           />
         </Animated.View>
 
@@ -151,6 +155,7 @@ export function DiceFaceCarousel({
             height={height}
             topSafePadding={topSafePadding}
             bottomSafePadding={bottomSafePadding}
+            displayMode={displayMode}
           />
         </Animated.View>
       </View>

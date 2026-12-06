@@ -2,20 +2,31 @@ import React from 'react';
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { DiceGridMode } from '../../types/dice';
+import type {
+  DiceDisplayMode,
+  DiceGridMode,
+  DiceRollAnimationMode,
+} from '../../types/dice';
 
 interface DiceSettingsModalProps {
   visible: boolean;
   gridMode: DiceGridMode;
+  displayMode: DiceDisplayMode;
+  animationMode: DiceRollAnimationMode;
   soundEnabled: boolean;
+  shakeToRoll: boolean;
   onChangeGridMode: (mode: DiceGridMode) => void;
+  onChangeDisplayMode: (mode: DiceDisplayMode) => void;
+  onChangeAnimationMode: (mode: DiceRollAnimationMode) => void;
   onToggleSound: () => void;
+  onToggleShakeToRoll: () => void;
   onClose: () => void;
 }
 
@@ -41,12 +52,57 @@ const GRID_OPTIONS: Array<{
   },
 ];
 
+const DISPLAY_OPTIONS: Array<{
+  mode: DiceDisplayMode;
+  title: string;
+  subtitle: string;
+}> = [
+  {
+    mode: 'dots',
+    title: 'Dots',
+    subtitle: 'Classic pips',
+  },
+  {
+    mode: 'numbers',
+    title: 'Numbers',
+    subtitle: '1 – 6 digits',
+  },
+];
+
+const ANIMATION_OPTIONS: Array<{
+  mode: DiceRollAnimationMode;
+  title: string;
+  subtitle: string;
+}> = [
+  {
+    mode: 'full',
+    title: 'Full',
+    subtitle: 'Slide & flip',
+  },
+  {
+    mode: 'reduced',
+    title: 'Reduced',
+    subtitle: 'Face flip',
+  },
+  {
+    mode: 'none',
+    title: 'None',
+    subtitle: '1s hold',
+  },
+];
+
 export function DiceSettingsModal({
   visible,
   gridMode,
+  displayMode,
+  animationMode,
   soundEnabled,
+  shakeToRoll,
   onChangeGridMode,
+  onChangeDisplayMode,
+  onChangeAnimationMode,
   onToggleSound,
+  onToggleShakeToRoll,
   onClose,
 }: DiceSettingsModalProps) {
   const insets = useSafeAreaInsets();
@@ -78,24 +134,69 @@ export function DiceSettingsModal({
             </Pressable>
           </View>
 
-          {/* Grid Layout Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Grid Layout</Text>
-            <View style={styles.optionList}>
-              {GRID_OPTIONS.map(option => {
-                const active = gridMode === option.mode;
-                return (
-                  <Pressable
-                    key={option.mode}
-                    onPress={() => onChangeGridMode(option.mode)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    style={[
-                      styles.optionRow,
-                      active && styles.optionRowActive,
-                    ]}
-                  >
-                    <View style={styles.optionTextBlock}>
+          <ScrollView
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+          >
+            {/* Grid Layout Section */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Grid Layout</Text>
+              <View style={styles.optionList}>
+                {GRID_OPTIONS.map(option => {
+                  const active = gridMode === option.mode;
+                  return (
+                    <Pressable
+                      key={option.mode}
+                      onPress={() => onChangeGridMode(option.mode)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.optionRow,
+                        active && styles.optionRowActive,
+                      ]}
+                    >
+                      <View style={styles.optionTextBlock}>
+                        <Text
+                          style={[
+                            styles.optionTitle,
+                            active && styles.optionTitleActive,
+                          ]}
+                        >
+                          {option.title}
+                        </Text>
+                        <Text style={styles.optionSubtitle}>
+                          {option.subtitle}
+                        </Text>
+                      </View>
+                      <View
+                        style={[styles.radio, active && styles.radioActive]}
+                      >
+                        {active ? <View style={styles.radioDot} /> : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Dice Face Section */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Dice Face</Text>
+              <View style={styles.segmentedRow}>
+                {DISPLAY_OPTIONS.map(option => {
+                  const active = displayMode === option.mode;
+                  return (
+                    <Pressable
+                      key={option.mode}
+                      onPress={() => onChangeDisplayMode(option.mode)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.segmentCard,
+                        active && styles.optionRowActive,
+                      ]}
+                    >
                       <Text
                         style={[
                           styles.optionTitle,
@@ -107,29 +208,66 @@ export function DiceSettingsModal({
                       <Text style={styles.optionSubtitle}>
                         {option.subtitle}
                       </Text>
-                    </View>
-                    <View
-                      style={[styles.radio, active && styles.radioActive]}
-                    >
-                      {active ? <View style={styles.radioDot} /> : null}
-                    </View>
-                  </Pressable>
-                );
-              })}
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
-          </View>
 
-          {/* Sound Section */}
-          <View style={styles.section}>
-            <View style={styles.soundRow}>
-              <Text style={styles.sectionTitle}>Sound Effects</Text>
-              <Switch
-                value={soundEnabled}
-                onValueChange={onToggleSound}
-                trackColor={{ false: '#D1D5DB', true: '#111827' }}
-              />
+            {/* Animation Section */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Animation</Text>
+              <View style={styles.segmentedRow}>
+                {ANIMATION_OPTIONS.map(option => {
+                  const active = animationMode === option.mode;
+                  return (
+                    <Pressable
+                      key={option.mode}
+                      onPress={() => onChangeAnimationMode(option.mode)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.segmentCard,
+                        active && styles.optionRowActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.optionTitle,
+                          active && styles.optionTitleActive,
+                        ]}
+                      >
+                        {option.title}
+                      </Text>
+                      <Text style={styles.optionSubtitle}>
+                        {option.subtitle}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
-          </View>
+
+            {/* Controls & Feedback Switches */}
+            <View style={styles.section}>
+              <View style={styles.soundRow}>
+                <Text style={styles.sectionTitle}>Shake to Roll</Text>
+                <Switch
+                  value={shakeToRoll}
+                  onValueChange={onToggleShakeToRoll}
+                  trackColor={{ false: '#D1D5DB', true: '#111827' }}
+                />
+              </View>
+              <View style={styles.soundRow}>
+                <Text style={styles.sectionTitle}>Sound Effects</Text>
+                <Switch
+                  value={soundEnabled}
+                  onValueChange={onToggleSound}
+                  trackColor={{ false: '#D1D5DB', true: '#111827' }}
+                />
+              </View>
+            </View>
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>
@@ -148,6 +286,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 18,
+    maxHeight: '85%',
+    gap: 18,
+  },
+  scrollContent: {
     gap: 18,
   },
   header: {
@@ -181,6 +323,22 @@ const styles = StyleSheet.create({
   },
   optionList: {
     gap: 8,
+  },
+  segmentedRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  segmentCard: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+    gap: 2,
   },
   optionRow: {
     flexDirection: 'row',

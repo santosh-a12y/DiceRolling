@@ -2,6 +2,8 @@ import type { DiceFaceValue } from '../constants/diceFaces';
 
 export type DiceGridMode = 'auto' | '4col' | '5col';
 
+export type DiceRollAnimationMode = 'full' | 'reduced' | 'none';
+
 export interface DiceItem {
   id: string;
   value: DiceFaceValue;

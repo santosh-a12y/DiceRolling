@@ -2,16 +2,28 @@ import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import type { DiceFaceValue } from '../../constants/diceFaces';
-import type { DiceItem } from '../../types/dice';
+import type {
+  DiceDisplayMode,
+  DiceItem,
+  DiceRollAnimationMode,
+} from '../../types/dice';
 import { DiceFaceCarousel } from './DiceFaceCarousel';
 
-// Matches the single-dice timing curve: fast initial slides, gradual slow-down
-export const ROLL_STEP_DURATIONS_MS = [220, 270, 330, 410, 510, 640, 820];
+// Full uses 7 sliding steps; Reduced uses 4 in-place face flips before landing on the result
+export const ROLL_STEP_DURATIONS_BY_MODE: Record<
+  Exclude<DiceRollAnimationMode, 'none'>,
+  number[]
+> = {
+  full: [220, 270, 330, 410, 510, 640, 820],
+  reduced: [110, 130, 160, 200],
+};
 
 export interface SharedRollStep {
   sessionId: number;
   stepIndex: number;
   activeSlot: 0 | 1;
+  stepCount: number;
+  isSliding: boolean;
 }
 
 function pickDifferentFace(exclude: DiceFaceValue): DiceFaceValue {
@@ -30,6 +42,8 @@ interface DicePanelProps {
   bottomSafePadding?: number;
   rollSessionId: number;
   isAnyRolling: boolean;
+  displayMode: DiceDisplayMode;
+  animationMode: DiceRollAnimationMode;
   activeStep: SharedRollStep | null;
   sharedProgress: SharedValue<number>;
   sharedActiveSlot: SharedValue<0 | 1>;
@@ -46,6 +60,8 @@ function DicePanelInner({
   bottomSafePadding = 0,
   rollSessionId,
   isAnyRolling,
+  displayMode,
+  animationMode,
   activeStep,
   sharedProgress,
   sharedActiveSlot,
@@ -59,23 +75,31 @@ function DicePanelInner({
   const rollStartFaceRef = useRef<DiceFaceValue>(die.value);
   const sequenceRef = useRef<DiceFaceValue[]>([]);
   const participatingSessionRef = useRef<number | null>(null);
+  const animationModeRef = useRef(animationMode);
+  animationModeRef.current = animationMode;
 
-  if (activeStep === null && rollSessionId === lastSessionRef.current) {
+  if (
+    activeStep === null &&
+    rollSessionId === lastSessionRef.current &&
+    !(isAnyRolling && animationMode === 'none')
+  ) {
     displayedRestingFaceRef.current = die.value;
   }
 
-  // Pre-compute this die's 7-face sequence when a new roll session starts
+  // Pre-compute this die's face sequence when a new roll session starts
   useEffect(() => {
     if (rollSessionId === 0 || rollSessionId === lastSessionRef.current) {
       return;
     }
     lastSessionRef.current = rollSessionId;
 
-    if (die.isLocked) {
+    const mode = animationModeRef.current;
+    if (die.isLocked || mode === 'none') {
       participatingSessionRef.current = null;
       return;
     }
 
+    const stepCount = ROLL_STEP_DURATIONS_BY_MODE[mode].length;
     participatingSessionRef.current = rollSessionId;
     const startFace = displayedRestingFaceRef.current;
     rollStartFaceRef.current = startFace;
@@ -83,17 +107,30 @@ function DicePanelInner({
     const steps: DiceFaceValue[] = [];
     let prevFace = startFace;
 
-    for (let i = 0; i < ROLL_STEP_DURATIONS_MS.length - 1; i += 1) {
-      const nextFace = pickDifferentFace(prevFace);
-      steps.push(nextFace);
-      prevFace = nextFace;
+    if (mode === 'reduced') {
+      // Face-only mode: cycle intermediate faces, then settle onto die.value at the end
+      for (let i = 0; i < stepCount; i += 1) {
+        const nextFace = pickDifferentFace(prevFace);
+        steps.push(nextFace);
+        prevFace = nextFace;
+      }
+      if (steps[steps.length - 1] === die.value) {
+        steps[steps.length - 1] = pickDifferentFace(die.value);
+      }
+    } else {
+      for (let i = 0; i < stepCount - 1; i += 1) {
+        const nextFace = pickDifferentFace(prevFace);
+        steps.push(nextFace);
+        prevFace = nextFace;
+      }
+
+      if (prevFace === die.value && steps.length > 0) {
+        steps[steps.length - 1] = pickDifferentFace(die.value);
+      }
+
+      steps.push(die.value);
     }
 
-    if (prevFace === die.value) {
-      steps[steps.length - 1] = pickDifferentFace(die.value);
-    }
-
-    steps.push(die.value);
     sequenceRef.current = steps;
     displayedRestingFaceRef.current = die.value;
   }, [rollSessionId, die.isLocked, die.value]);
@@ -102,25 +139,34 @@ function DicePanelInner({
     activeStep !== null &&
     !die.isLocked &&
     participatingSessionRef.current === activeStep.sessionId &&
-    sequenceRef.current.length === ROLL_STEP_DURATIONS_MS.length;
+    sequenceRef.current.length === activeStep.stepCount;
+
+  const isSlidingThisDie = Boolean(isRollingThisDie && activeStep?.isSliding);
 
   let slotAFace = displayedRestingFaceRef.current;
   let slotBFace = displayedRestingFaceRef.current;
 
   if (isRollingThisDie && activeStep) {
-    const { stepIndex, activeSlot } = activeStep;
-    const outgoingFace =
-      stepIndex === 0
-        ? rollStartFaceRef.current
-        : sequenceRef.current[stepIndex - 1];
-    const incomingFace = sequenceRef.current[stepIndex];
+    const { stepIndex, activeSlot, isSliding } = activeStep;
+    if (isSliding) {
+      const outgoingFace =
+        stepIndex === 0
+          ? rollStartFaceRef.current
+          : sequenceRef.current[stepIndex - 1];
+      const incomingFace = sequenceRef.current[stepIndex];
 
-    if (activeSlot === 0) {
-      slotAFace = outgoingFace;
-      slotBFace = incomingFace;
+      if (activeSlot === 0) {
+        slotAFace = outgoingFace;
+        slotBFace = incomingFace;
+      } else {
+        slotAFace = incomingFace;
+        slotBFace = outgoingFace;
+      }
     } else {
-      slotAFace = incomingFace;
-      slotBFace = outgoingFace;
+      // Reduced animation: swap the face in place without horizontal sliding
+      const currentStepFace = sequenceRef.current[stepIndex];
+      slotAFace = currentStepFace;
+      slotBFace = currentStepFace;
     }
   }
 
@@ -133,8 +179,9 @@ function DicePanelInner({
         bottomSafePadding={bottomSafePadding}
         slotAFace={slotAFace}
         slotBFace={slotBFace}
+        displayMode={displayMode}
         isRolling={isAnyRolling}
-        isAnimatingDie={isRollingThisDie}
+        isAnimatingDie={isSlidingThisDie}
         sharedProgress={sharedProgress}
         sharedActiveSlot={sharedActiveSlot}
         onTapRoll={onTapRoll}

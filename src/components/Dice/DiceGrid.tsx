@@ -7,7 +7,12 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import type { DiceGridMode, DiceItem } from '../../types/dice';
+import type {
+  DiceDisplayMode,
+  DiceGridMode,
+  DiceItem,
+  DiceRollAnimationMode,
+} from '../../types/dice';
 import {
   getMultiPanelDimensions,
   getMultiPanelGridShape,
@@ -15,7 +20,7 @@ import {
 import { triggerFaceChangeHaptic } from '../../utils/feedbackUtils';
 import {
   DicePanel,
-  ROLL_STEP_DURATIONS_MS,
+  ROLL_STEP_DURATIONS_BY_MODE,
   type SharedRollStep,
 } from './DicePanel';
 
@@ -26,6 +31,8 @@ interface DiceGridProps {
   topInset: number;
   bottomInset: number;
   gridMode: DiceGridMode;
+  displayMode: DiceDisplayMode;
+  animationMode: DiceRollAnimationMode;
   rollSessionId: number;
   isAnyRolling: boolean;
   onDieSettled: (id: string) => void;
@@ -40,6 +47,8 @@ export function DiceGrid({
   topInset,
   bottomInset,
   gridMode,
+  displayMode,
+  animationMode,
   rollSessionId,
   isAnyRolling,
   onDieSettled,
@@ -62,6 +71,10 @@ export function DiceGrid({
   const jsActiveSlotRef = useRef<0 | 1>(0);
   const activeSessionRef = useRef<number | null>(null);
   const participatingIdsRef = useRef<string[]>([]);
+  const sessionDurationsRef = useRef<number[]>(ROLL_STEP_DURATIONS_BY_MODE.full);
+  const reducedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animationModeRef = useRef(animationMode);
+  animationModeRef.current = animationMode;
   const diceRef = useRef(dice);
   diceRef.current = dice;
   const onDieSettledRef = useRef(onDieSettled);
@@ -70,6 +83,9 @@ export function DiceGrid({
   useEffect(() => {
     return () => {
       activeSessionRef.current = null;
+      if (reducedTimerRef.current) {
+        clearTimeout(reducedTimerRef.current);
+      }
       cancelAnimation(sharedProgress);
     };
   }, [sharedProgress]);
@@ -88,6 +104,15 @@ export function DiceGrid({
       return;
     }
 
+    const mode = animationModeRef.current;
+    if (mode === 'none') {
+      unlockedIds.forEach(id => onDieSettledRef.current(id));
+      return;
+    }
+
+    const durations = ROLL_STEP_DURATIONS_BY_MODE[mode];
+    const isSliding = mode === 'full';
+    sessionDurationsRef.current = durations;
     participatingIdsRef.current = unlockedIds;
     activeSessionRef.current = rollSessionId;
     triggerFaceChangeHaptic();
@@ -95,20 +120,24 @@ export function DiceGrid({
       sessionId: rollSessionId,
       stepIndex: 0,
       activeSlot: jsActiveSlotRef.current,
+      stepCount: durations.length,
+      isSliding,
     });
   }, [rollSessionId]);
 
   const advanceStep = useCallback(
-    (sessionId: number, completedStepIndex: number) => {
+    (sessionId: number, completedStepIndex: number, wasSliding: boolean) => {
       if (activeSessionRef.current !== sessionId) {
         return;
       }
 
-      const nextActiveSlot: 0 | 1 = jsActiveSlotRef.current === 0 ? 1 : 0;
-      jsActiveSlotRef.current = nextActiveSlot;
+      if (wasSliding) {
+        jsActiveSlotRef.current = jsActiveSlotRef.current === 0 ? 1 : 0;
+      }
 
+      const durations = sessionDurationsRef.current;
       const nextStepIndex = completedStepIndex + 1;
-      if (nextStepIndex >= ROLL_STEP_DURATIONS_MS.length) {
+      if (nextStepIndex >= durations.length) {
         activeSessionRef.current = null;
         setActiveStep(null);
         const settledIds = participatingIdsRef.current;
@@ -121,21 +150,41 @@ export function DiceGrid({
       setActiveStep({
         sessionId,
         stepIndex: nextStepIndex,
-        activeSlot: nextActiveSlot,
+        activeSlot: jsActiveSlotRef.current,
+        stepCount: durations.length,
+        isSliding: wasSliding,
       });
     },
     [],
   );
 
-  // Single UI-thread animation driving every unlocked die simultaneously
+  // Single UI-thread slide (Full) or synchronized face-flip timer (Reduced)
   useEffect(() => {
     if (!activeStep) {
       return;
     }
 
-    const { sessionId, stepIndex } = activeStep;
-    const durationMs = ROLL_STEP_DURATIONS_MS[stepIndex];
-    const isFinalStep = stepIndex === ROLL_STEP_DURATIONS_MS.length - 1;
+    const { sessionId, stepIndex, isSliding } = activeStep;
+    const durations = sessionDurationsRef.current;
+    const durationMs = durations[stepIndex];
+
+    if (!isSliding) {
+      if (reducedTimerRef.current) {
+        clearTimeout(reducedTimerRef.current);
+      }
+      reducedTimerRef.current = setTimeout(() => {
+        reducedTimerRef.current = null;
+        advanceStep(sessionId, stepIndex, false);
+      }, durationMs);
+      return () => {
+        if (reducedTimerRef.current) {
+          clearTimeout(reducedTimerRef.current);
+          reducedTimerRef.current = null;
+        }
+      };
+    }
+
+    const isFinalStep = stepIndex === durations.length - 1;
 
     sharedProgress.value = 0;
     sharedProgress.value = withTiming(
@@ -148,7 +197,7 @@ export function DiceGrid({
         if (finished) {
           sharedActiveSlot.value = sharedActiveSlot.value === 0 ? 1 : 0;
           sharedProgress.value = 0;
-          scheduleOnRN(advanceStep, sessionId, stepIndex);
+          scheduleOnRN(advanceStep, sessionId, stepIndex, true);
         }
       },
     );
@@ -157,6 +206,10 @@ export function DiceGrid({
   useEffect(() => {
     if (!isAnyRolling && activeStep !== null) {
       activeSessionRef.current = null;
+      if (reducedTimerRef.current) {
+        clearTimeout(reducedTimerRef.current);
+        reducedTimerRef.current = null;
+      }
       cancelAnimation(sharedProgress);
       sharedProgress.value = 0;
       setActiveStep(null);
@@ -208,6 +261,8 @@ export function DiceGrid({
                   bottomSafePadding={isBottomRow ? bottomInset : 0}
                   rollSessionId={rollSessionId}
                   isAnyRolling={isAnyRolling}
+                  displayMode={displayMode}
+                  animationMode={animationMode}
                   activeStep={activeStep}
                   sharedProgress={sharedProgress}
                   sharedActiveSlot={sharedActiveSlot}

@@ -12,11 +12,19 @@ import { DiceBottomControls } from '../components/Dice/DiceBottomControls';
 import { DiceGrid } from '../components/Dice/DiceGrid';
 import { DiceSettingsModal } from '../components/Dice/DiceSettingsModal';
 import { useDiceRoll } from '../hooks/useDiceRoll';
-import type { DiceGridMode } from '../types/dice';
+import { useShakeDetection } from '../hooks/useShakeDetection';
+import type {
+  DiceDisplayMode,
+  DiceGridMode,
+  DiceRollAnimationMode,
+} from '../types/dice';
 
 const GRID_MODE_STORAGE_KEY = '@dicex/dice_grid_mode';
+const DISPLAY_MODE_STORAGE_KEY = '@dicex/dice_display_mode';
+const ANIMATION_MODE_STORAGE_KEY = '@dicex/dice_animation_mode';
+const SHAKE_TO_ROLL_STORAGE_KEY = '@dicex/dice_shake_to_roll';
 // Reserve space only for the 4 bottom buttons; Total/Reset pills float over the dice area
-const BUTTONS_RESERVED_HEIGHT = 80;
+const BUTTONS_RESERVED_HEIGHT = 90;
 
 export function DiceRollerScreen() {
   const insets = useSafeAreaInsets();
@@ -26,18 +34,44 @@ export function DiceRollerScreen() {
     height: window.height,
   });
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [shakeToRoll, setShakeToRoll] = useState(true);
   const [gridMode, setGridMode] = useState<DiceGridMode>('auto');
+  const [displayMode, setDisplayMode] = useState<DiceDisplayMode>('dots');
+  const [animationMode, setAnimationMode] =
+    useState<DiceRollAnimationMode>('full');
   const [settingsVisible, setSettingsVisible] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    AsyncStorage.getItem(GRID_MODE_STORAGE_KEY)
-      .then(saved => {
+    Promise.all([
+      AsyncStorage.getItem(GRID_MODE_STORAGE_KEY),
+      AsyncStorage.getItem(DISPLAY_MODE_STORAGE_KEY),
+      AsyncStorage.getItem(ANIMATION_MODE_STORAGE_KEY),
+      AsyncStorage.getItem(SHAKE_TO_ROLL_STORAGE_KEY),
+    ])
+      .then(([savedGrid, savedDisplay, savedAnimation, savedShake]) => {
+        if (!mounted) {
+          return;
+        }
         if (
-          mounted &&
-          (saved === 'auto' || saved === '4col' || saved === '5col')
+          savedGrid === 'auto' ||
+          savedGrid === '4col' ||
+          savedGrid === '5col'
         ) {
-          setGridMode(saved);
+          setGridMode(savedGrid);
+        }
+        if (savedDisplay === 'dots' || savedDisplay === 'numbers') {
+          setDisplayMode(savedDisplay);
+        }
+        if (
+          savedAnimation === 'full' ||
+          savedAnimation === 'reduced' ||
+          savedAnimation === 'none'
+        ) {
+          setAnimationMode(savedAnimation);
+        }
+        if (savedShake === 'true' || savedShake === 'false') {
+          setShakeToRoll(savedShake === 'true');
         }
       })
       .catch(() => {});
@@ -51,6 +85,29 @@ export function DiceRollerScreen() {
     AsyncStorage.setItem(GRID_MODE_STORAGE_KEY, mode).catch(() => {});
   }, []);
 
+  const handleChangeDisplayMode = useCallback((mode: DiceDisplayMode) => {
+    setDisplayMode(mode);
+    AsyncStorage.setItem(DISPLAY_MODE_STORAGE_KEY, mode).catch(() => {});
+  }, []);
+
+  const handleChangeAnimationMode = useCallback(
+    (mode: DiceRollAnimationMode) => {
+      setAnimationMode(mode);
+      AsyncStorage.setItem(ANIMATION_MODE_STORAGE_KEY, mode).catch(() => {});
+    },
+    [],
+  );
+
+  const handleToggleShakeToRoll = useCallback(() => {
+    setShakeToRoll(prev => {
+      const next = !prev;
+      AsyncStorage.setItem(SHAKE_TO_ROLL_STORAGE_KEY, String(next)).catch(
+        () => {},
+      );
+      return next;
+    });
+  }, []);
+
   const {
     dice,
     total,
@@ -62,7 +119,12 @@ export function DiceRollerScreen() {
     resetDiceCount,
     toggleLock,
     handleDieSettled,
-  } = useDiceRoll(soundEnabled);
+  } = useDiceRoll(soundEnabled, animationMode);
+
+  useShakeDetection({
+    enabled: shakeToRoll,
+    onShake: rollDice,
+  });
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -84,6 +146,8 @@ export function DiceRollerScreen() {
         topInset={insets.top}
         bottomInset={insets.bottom + BUTTONS_RESERVED_HEIGHT}
         gridMode={gridMode}
+        displayMode={displayMode}
+        animationMode={animationMode}
         rollSessionId={rollSessionId}
         isAnyRolling={isAnyRolling}
         onDieSettled={handleDieSettled}
@@ -99,6 +163,7 @@ export function DiceRollerScreen() {
           total={total}
           diceCount={dice.length}
           isRolling={isAnyRolling}
+          showRollingText={animationMode === 'none'}
           allLocked={allLocked}
           onRoll={rollDice}
           onAddDice={addDice}
@@ -111,9 +176,15 @@ export function DiceRollerScreen() {
       <DiceSettingsModal
         visible={settingsVisible}
         gridMode={gridMode}
+        displayMode={displayMode}
+        animationMode={animationMode}
         soundEnabled={soundEnabled}
+        shakeToRoll={shakeToRoll}
         onChangeGridMode={handleChangeGridMode}
+        onChangeDisplayMode={handleChangeDisplayMode}
+        onChangeAnimationMode={handleChangeAnimationMode}
         onToggleSound={() => setSoundEnabled(prev => !prev)}
+        onToggleShakeToRoll={handleToggleShakeToRoll}
         onClose={() => setSettingsVisible(false)}
       />
     </View>

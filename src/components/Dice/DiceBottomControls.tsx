@@ -7,6 +7,7 @@ interface DiceBottomControlsProps {
   total: number;
   diceCount: number;
   isRolling: boolean;
+  showRollingText?: boolean;
   allLocked: boolean;
   onRoll: () => void;
   onAddDice: () => void;
@@ -19,6 +20,7 @@ export function DiceBottomControls({
   total,
   diceCount,
   isRolling,
+  showRollingText = false,
   allLocked,
   onRoll,
   onAddDice,
@@ -30,16 +32,19 @@ export function DiceBottomControls({
   const canAdd = diceCount < MAX_DICE_COUNT && !isRolling;
   const canReset = diceCount > MIN_DICE_COUNT && !isRolling;
   const canRoll = !isRolling && !allLocked;
+  const hideStatusRow = isRolling && !showRollingText;
 
   return (
     <View pointerEvents="box-none" style={styles.overlay}>
-      {/* Result / Total pill + Reset-to-1 button when multiple dice are active */}
-      <View style={[styles.totalRow, isRolling && styles.hidden]}>
+      {/* Result / Total pill + Reset-to-1 button (or Rolling... in None animation mode) */}
+      <View style={[styles.totalRow, hideStatusRow && styles.hidden]}>
         <View pointerEvents="none" style={styles.totalPill}>
-          <Text style={styles.totalText}>Total: {total}</Text>
+          <Text style={styles.totalText}>
+            {showRollingText && isRolling ? 'Rolling...' : `Total: ${total}`}
+          </Text>
         </View>
 
-        {diceCount > MIN_DICE_COUNT ? (
+        {diceCount > MIN_DICE_COUNT && !isRolling ? (
           <Pressable
             onPress={onResetDiceCount}
             disabled={!canReset}
@@ -56,71 +61,79 @@ export function DiceBottomControls({
         ) : null}
       </View>
 
-      {/* 4 Circular Bottom Controls matching reference */}
+      {/* 4 Circular Bottom Controls aligned to 4 grid columns */}
       <View style={styles.buttonRow}>
         {/* Roll Button */}
-        <Pressable
-          onPress={onRoll}
-          disabled={!canRoll}
-          accessibilityRole="button"
-          accessibilityLabel="Roll dice"
-          style={({ pressed }) => [
-            styles.circleButton,
-            !canRoll && styles.disabledButton,
-            pressed && canRoll && styles.pressed,
-          ]}
-        >
-          <DiceIcon />
-        </Pressable>
+        <View style={styles.buttonSlot}>
+          <Pressable
+            onPress={onRoll}
+            disabled={!canRoll}
+            accessibilityRole="button"
+            accessibilityLabel="Roll dice"
+            style={({ pressed }) => [
+              styles.circleButton,
+              !canRoll && styles.disabledButton,
+              pressed && canRoll && styles.pressed,
+            ]}
+          >
+            <DiceIcon />
+          </Pressable>
+        </View>
 
         {/* Minus Button */}
-        <Pressable
-          onPress={onRemoveDice}
-          disabled={!canRemove}
-          accessibilityRole="button"
-          accessibilityLabel="Remove one die"
-          style={({ pressed }) => [
-            styles.circleButton,
-            !canRemove && styles.disabledButton,
-            pressed && canRemove && styles.pressed,
-          ]}
-        >
-          <Text
-            style={[styles.symbolText, !canRemove && styles.disabledSymbol]}
+        <View style={styles.buttonSlot}>
+          <Pressable
+            onPress={onRemoveDice}
+            disabled={!canRemove}
+            accessibilityRole="button"
+            accessibilityLabel="Remove one die"
+            style={({ pressed }) => [
+              styles.circleButton,
+              !canRemove && styles.disabledButton,
+              pressed && canRemove && styles.pressed,
+            ]}
           >
-            −
-          </Text>
-        </Pressable>
+            <Text
+              style={[styles.symbolText, !canRemove && styles.disabledSymbol]}
+            >
+              −
+            </Text>
+          </Pressable>
+        </View>
 
         {/* Plus Button */}
-        <Pressable
-          onPress={onAddDice}
-          disabled={!canAdd}
-          accessibilityRole="button"
-          accessibilityLabel="Add one die"
-          style={({ pressed }) => [
-            styles.circleButton,
-            !canAdd && styles.disabledButton,
-            pressed && canAdd && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.symbolText, !canAdd && styles.disabledSymbol]}>
-            +
-          </Text>
-        </Pressable>
+        <View style={styles.buttonSlot}>
+          <Pressable
+            onPress={onAddDice}
+            disabled={!canAdd}
+            accessibilityRole="button"
+            accessibilityLabel="Add one die"
+            style={({ pressed }) => [
+              styles.circleButton,
+              !canAdd && styles.disabledButton,
+              pressed && canAdd && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.symbolText, !canAdd && styles.disabledSymbol]}>
+              +
+            </Text>
+          </Pressable>
+        </View>
 
         {/* Settings Button */}
-        <Pressable
-          onPress={onOpenSettings}
-          accessibilityRole="button"
-          accessibilityLabel="Open settings"
-          style={({ pressed }) => [
-            styles.circleButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <GearIcon />
-        </Pressable>
+        <View style={styles.buttonSlot}>
+          <Pressable
+            onPress={onOpenSettings}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            style={({ pressed }) => [
+              styles.circleButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <GearIcon />
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -128,7 +141,7 @@ export function DiceBottomControls({
 
 function DiceIcon() {
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
       <Rect
         x="3"
         y="3"
@@ -149,7 +162,7 @@ function DiceIcon() {
 
 function GearIcon() {
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
       <Path
         d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
         stroke="#111827"
@@ -212,13 +225,16 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-evenly',
-    paddingHorizontal: 16,
+  },
+  buttonSlot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   circleButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     backgroundColor: 'rgba(255, 255, 255, 0.48)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -227,10 +243,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.24)',
   },
   symbolText: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: '400',
     color: '#111827',
-    lineHeight: 30,
+    lineHeight: 34,
   },
   disabledSymbol: {
     opacity: 0.45,
