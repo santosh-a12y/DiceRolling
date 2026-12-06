@@ -14,7 +14,7 @@ import { DiceSettingsModal } from '../components/Dice/DiceSettingsModal';
 import { useDiceRoll } from '../hooks/useDiceRoll';
 import type { DiceGridMode } from '../types/dice';
 
-const GRID_MODE_STORAGE_KEY = '@awesomeproject/dice_grid_mode';
+const GRID_MODE_STORAGE_KEY = '@dicex/dice_grid_mode';
 // Reserve space only for the 4 bottom buttons; Total/Reset pills float over the dice area
 const BUTTONS_RESERVED_HEIGHT = 80;
 

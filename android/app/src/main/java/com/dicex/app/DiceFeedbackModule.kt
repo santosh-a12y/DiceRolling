@@ -1,4 +1,4 @@
-package com.awesomeproject
+package com.dicex.app
 
 import android.content.Context
 import android.hardware.Sensor

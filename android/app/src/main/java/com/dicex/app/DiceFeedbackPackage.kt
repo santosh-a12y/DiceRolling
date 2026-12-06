@@ -1,4 +1,4 @@
-package com.awesomeproject
+package com.dicex.app
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

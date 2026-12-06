@@ -133,6 +133,6 @@ export const DEFAULT_DICE_SETTINGS: DiceSettingsConfig = {
   tableTheme: 'light',
 };
 
-export const ONBOARDING_STORAGE_KEY = '@awesomeproject/onboarding_completed';
-export const DICE_SETTINGS_STORAGE_KEY = '@awesomeproject/dice_settings';
+export const ONBOARDING_STORAGE_KEY = '@dicex/onboarding_completed';
+export const DICE_SETTINGS_STORAGE_KEY = '@dicex/dice_settings';
 

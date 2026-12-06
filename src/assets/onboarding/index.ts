@@ -1,5 +1,5 @@
-export { FocusIllustration } from './FocusIllustration';
-export { InsightsIllustration } from './InsightsIllustration';
-export { LaunchIllustration } from './LaunchIllustration';
-export { RhythmIllustration } from './RhythmIllustration';
+export { GridLayoutIllustration } from './GridLayoutIllustration';
+export { MultiDiceIllustration } from './MultiDiceIllustration';
+export { ReadyRollIllustration } from './ReadyRollIllustration';
+export { TapRollIllustration } from './TapRollIllustration';
 
