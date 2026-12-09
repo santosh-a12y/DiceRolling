@@ -33,6 +33,8 @@ interface DiceGridProps {
   gridMode: DiceGridMode;
   displayMode: DiceDisplayMode;
   animationMode: DiceRollAnimationMode;
+  allowedValues: number[];
+  allowLock: boolean;
   rollSessionId: number;
   isAnyRolling: boolean;
   onDieSettled: (id: string) => void;
@@ -49,13 +51,14 @@ export function DiceGrid({
   gridMode,
   displayMode,
   animationMode,
+  allowedValues,
+  allowLock,
   rollSessionId,
   isAnyRolling,
   onDieSettled,
   onTapRoll,
   onToggleLock,
 }: DiceGridProps) {
-  const showLockControl = dice.length > 1;
   const { cols, rows } = getMultiPanelGridShape(
     dice.length,
     width,
@@ -263,10 +266,11 @@ export function DiceGrid({
                   isAnyRolling={isAnyRolling}
                   displayMode={displayMode}
                   animationMode={animationMode}
+                  allowedValues={allowedValues}
+                  allowLock={allowLock}
                   activeStep={activeStep}
                   sharedProgress={sharedProgress}
                   sharedActiveSlot={sharedActiveSlot}
-                  showLockControl={showLockControl}
                   onTapRoll={onTapRoll}
                   onToggleLock={onToggleLock}
                 />

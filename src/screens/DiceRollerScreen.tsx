@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   type LayoutChangeEvent,
   StatusBar,
@@ -8,23 +8,43 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CustomDiceValuesModal } from '../components/Dice/CustomDiceValuesModal';
 import { DiceBottomControls } from '../components/Dice/DiceBottomControls';
 import { DiceGrid } from '../components/Dice/DiceGrid';
 import { DiceSettingsModal } from '../components/Dice/DiceSettingsModal';
+import {
+  DEFAULT_CUSTOM_VALUES,
+  getAllowedValuesForPreset,
+} from '../constants/diceConfig';
 import { useDiceRoll } from '../hooks/useDiceRoll';
 import { useShakeDetection } from '../hooks/useShakeDetection';
 import type {
   DiceDisplayMode,
   DiceGridMode,
   DiceRollAnimationMode,
+  DiceValuePreset,
 } from '../types/dice';
 
 const GRID_MODE_STORAGE_KEY = '@dicex/dice_grid_mode';
 const DISPLAY_MODE_STORAGE_KEY = '@dicex/dice_display_mode';
 const ANIMATION_MODE_STORAGE_KEY = '@dicex/dice_animation_mode';
 const SHAKE_TO_ROLL_STORAGE_KEY = '@dicex/dice_shake_to_roll';
+const ALLOW_LOCK_STORAGE_KEY = '@dicex/dice_allow_lock';
+const VALUE_PRESET_STORAGE_KEY = '@dicex/dice_value_preset';
+const CUSTOM_VALUES_STORAGE_KEY = '@dicex/dice_custom_values';
 // Reserve space only for the 4 bottom buttons; Total/Reset pills float over the dice area
 const BUTTONS_RESERVED_HEIGHT = 90;
+
+const VALID_PRESETS: DiceValuePreset[] = [
+  '1-4',
+  '1-6',
+  '1-8',
+  '1-10',
+  '1-12',
+  '1-20',
+  '1-100',
+  'custom',
+];
 
 export function DiceRollerScreen() {
   const insets = useSafeAreaInsets();
@@ -35,11 +55,17 @@ export function DiceRollerScreen() {
   });
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [shakeToRoll, setShakeToRoll] = useState(true);
+  const [allowLock, setAllowLock] = useState(false);
   const [gridMode, setGridMode] = useState<DiceGridMode>('auto');
   const [displayMode, setDisplayMode] = useState<DiceDisplayMode>('dots');
   const [animationMode, setAnimationMode] =
     useState<DiceRollAnimationMode>('full');
+  const [valuePreset, setValuePreset] = useState<DiceValuePreset>('1-6');
+  const [customValues, setCustomValues] = useState<number[]>(
+    DEFAULT_CUSTOM_VALUES,
+  );
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [customEditorVisible, setCustomEditorVisible] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -48,37 +74,83 @@ export function DiceRollerScreen() {
       AsyncStorage.getItem(DISPLAY_MODE_STORAGE_KEY),
       AsyncStorage.getItem(ANIMATION_MODE_STORAGE_KEY),
       AsyncStorage.getItem(SHAKE_TO_ROLL_STORAGE_KEY),
+      AsyncStorage.getItem(ALLOW_LOCK_STORAGE_KEY),
+      AsyncStorage.getItem(VALUE_PRESET_STORAGE_KEY),
+      AsyncStorage.getItem(CUSTOM_VALUES_STORAGE_KEY),
     ])
-      .then(([savedGrid, savedDisplay, savedAnimation, savedShake]) => {
-        if (!mounted) {
-          return;
-        }
-        if (
-          savedGrid === 'auto' ||
-          savedGrid === '4col' ||
-          savedGrid === '5col'
-        ) {
-          setGridMode(savedGrid);
-        }
-        if (savedDisplay === 'dots' || savedDisplay === 'numbers') {
-          setDisplayMode(savedDisplay);
-        }
-        if (
-          savedAnimation === 'full' ||
-          savedAnimation === 'reduced' ||
-          savedAnimation === 'none'
-        ) {
-          setAnimationMode(savedAnimation);
-        }
-        if (savedShake === 'true' || savedShake === 'false') {
-          setShakeToRoll(savedShake === 'true');
-        }
-      })
+      .then(
+        ([
+          savedGrid,
+          savedDisplay,
+          savedAnimation,
+          savedShake,
+          savedAllowLock,
+          savedPreset,
+          savedCustom,
+        ]) => {
+          if (!mounted) {
+            return;
+          }
+          if (
+            savedGrid === 'auto' ||
+            savedGrid === '4col' ||
+            savedGrid === '5col'
+          ) {
+            setGridMode(savedGrid);
+          }
+          if (savedDisplay === 'dots' || savedDisplay === 'numbers') {
+            setDisplayMode(savedDisplay);
+          }
+          if (
+            savedAnimation === 'full' ||
+            savedAnimation === 'reduced' ||
+            savedAnimation === 'none'
+          ) {
+            setAnimationMode(savedAnimation);
+          }
+          if (savedShake === 'true' || savedShake === 'false') {
+            setShakeToRoll(savedShake === 'true');
+          }
+          if (savedAllowLock === 'true' || savedAllowLock === 'false') {
+            setAllowLock(savedAllowLock === 'true');
+          }
+          if (
+            savedPreset &&
+            VALID_PRESETS.includes(savedPreset as DiceValuePreset)
+          ) {
+            setValuePreset(savedPreset as DiceValuePreset);
+          }
+          if (savedCustom) {
+            try {
+              const parsed = JSON.parse(savedCustom);
+              if (Array.isArray(parsed)) {
+                const valid = parsed.filter(
+                  (v): v is number =>
+                    typeof v === 'number' &&
+                    Number.isInteger(v) &&
+                    v >= 0 &&
+                    v <= 100,
+                );
+                if (valid.length > 0) {
+                  setCustomValues(valid);
+                }
+              }
+            } catch {
+              // Ignore invalid persisted custom values
+            }
+          }
+        },
+      )
       .catch(() => {});
     return () => {
       mounted = false;
     };
   }, []);
+
+  const allowedValues = useMemo(
+    () => getAllowedValuesForPreset(valuePreset, customValues),
+    [valuePreset, customValues],
+  );
 
   const handleChangeGridMode = useCallback((mode: DiceGridMode) => {
     setGridMode(mode);
@@ -97,6 +169,21 @@ export function DiceRollerScreen() {
     },
     [],
   );
+
+  const handleChangeValuePreset = useCallback((preset: DiceValuePreset) => {
+    setValuePreset(preset);
+    AsyncStorage.setItem(VALUE_PRESET_STORAGE_KEY, preset).catch(() => {});
+  }, []);
+
+  const handleSaveCustomValues = useCallback((values: number[]) => {
+    setCustomValues(values);
+    setValuePreset('custom');
+    setCustomEditorVisible(false);
+    AsyncStorage.setItem(CUSTOM_VALUES_STORAGE_KEY, JSON.stringify(values)).catch(
+      () => {},
+    );
+    AsyncStorage.setItem(VALUE_PRESET_STORAGE_KEY, 'custom').catch(() => {});
+  }, []);
 
   const handleToggleShakeToRoll = useCallback(() => {
     setShakeToRoll(prev => {
@@ -118,8 +205,22 @@ export function DiceRollerScreen() {
     removeDice,
     resetDiceCount,
     toggleLock,
+    unlockAllDice,
     handleDieSettled,
-  } = useDiceRoll(soundEnabled, animationMode);
+  } = useDiceRoll(soundEnabled, animationMode, allowedValues);
+
+  const handleToggleAllowLock = useCallback(() => {
+    setAllowLock(prev => {
+      const next = !prev;
+      if (!next) {
+        unlockAllDice();
+      }
+      AsyncStorage.setItem(ALLOW_LOCK_STORAGE_KEY, String(next)).catch(
+        () => {},
+      );
+      return next;
+    });
+  }, [unlockAllDice]);
 
   useShakeDetection({
     enabled: shakeToRoll,
@@ -148,6 +249,8 @@ export function DiceRollerScreen() {
         gridMode={gridMode}
         displayMode={displayMode}
         animationMode={animationMode}
+        allowedValues={allowedValues}
+        allowLock={allowLock}
         rollSessionId={rollSessionId}
         isAnyRolling={isAnyRolling}
         onDieSettled={handleDieSettled}
@@ -174,18 +277,31 @@ export function DiceRollerScreen() {
       </View>
 
       <DiceSettingsModal
-        visible={settingsVisible}
+        visible={settingsVisible && !customEditorVisible}
         gridMode={gridMode}
         displayMode={displayMode}
         animationMode={animationMode}
+        valuePreset={valuePreset}
+        customValuesCount={customValues.length}
         soundEnabled={soundEnabled}
         shakeToRoll={shakeToRoll}
+        allowLock={allowLock}
         onChangeGridMode={handleChangeGridMode}
         onChangeDisplayMode={handleChangeDisplayMode}
         onChangeAnimationMode={handleChangeAnimationMode}
+        onChangeValuePreset={handleChangeValuePreset}
+        onOpenCustomValues={() => setCustomEditorVisible(true)}
         onToggleSound={() => setSoundEnabled(prev => !prev)}
         onToggleShakeToRoll={handleToggleShakeToRoll}
+        onToggleAllowLock={handleToggleAllowLock}
         onClose={() => setSettingsVisible(false)}
+      />
+
+      <CustomDiceValuesModal
+        visible={customEditorVisible}
+        selectedValues={customValues}
+        onSave={handleSaveCustomValues}
+        onClose={() => setCustomEditorVisible(false)}
       />
     </View>
   );

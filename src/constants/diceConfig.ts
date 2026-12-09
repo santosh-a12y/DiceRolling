@@ -3,12 +3,47 @@ import type {
   DiceColorOption,
   DicePresetType,
   DiceSettingsConfig,
+  DiceValuePreset,
   TableTheme,
   TableThemeId,
 } from '../types/dice';
 
 export const MIN_DICE_COUNT = 1;
 export const MAX_DICE_COUNT = 40;
+
+export const DICE_VALUE_RANGE_OPTIONS: Array<{
+  preset: DiceValuePreset;
+  label: string;
+  min?: number;
+  max?: number;
+}> = [
+  { preset: '1-4', label: '1-4', min: 1, max: 4 },
+  { preset: '1-6', label: '1-6', min: 1, max: 6 },
+  { preset: '1-8', label: '1-8', min: 1, max: 8 },
+  { preset: '1-10', label: '1-10', min: 1, max: 10 },
+  { preset: '1-12', label: '1-12', min: 1, max: 12 },
+  { preset: '1-20', label: '1-20', min: 1, max: 20 },
+  { preset: '1-100', label: '1-100', min: 1, max: 100 },
+  { preset: 'custom', label: 'Custom' },
+];
+
+export const DEFAULT_CUSTOM_VALUES = [1, 2, 3, 4, 5, 6];
+
+export function getAllowedValuesForPreset(
+  preset: DiceValuePreset,
+  customValues: number[],
+): number[] {
+  if (preset === 'custom') {
+    const valid = Array.from(
+      new Set(customValues.filter(v => Number.isInteger(v) && v >= 0 && v <= 100)),
+    ).sort((a, b) => a - b);
+    return valid.length > 0 ? valid : DEFAULT_CUSTOM_VALUES;
+  }
+  const match = DICE_VALUE_RANGE_OPTIONS.find(item => item.preset === preset);
+  const min = match?.min ?? 1;
+  const max = match?.max ?? 6;
+  return Array.from({ length: max - min + 1 }, (_, i) => min + i);
+}
 
 export const DICE_PRESETS: Array<{
   type: DicePresetType;

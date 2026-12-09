@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_DICE_COUNT, MIN_DICE_COUNT } from '../constants/diceConfig';
-import { DICE_FACE_THEMES, type DiceFaceValue } from '../constants/diceFaces';
+import { getDiceFaceTheme } from '../constants/diceFaces';
 import type { DiceItem, DiceRollAnimationMode } from '../types/dice';
-import { rollDieValue } from '../utils/diceUtils';
 import {
   playDiceSettleSound,
   stopDiceRollSound,
@@ -10,12 +9,24 @@ import {
   triggerSettleHaptic,
 } from '../utils/feedbackUtils';
 
-function createDiceItem(id: string, initialValue?: DiceFaceValue): DiceItem {
-  const value = initialValue ?? (rollDieValue(1, 6) as DiceFaceValue);
+function pickRandomAllowedValue(allowedValues: number[]): number {
+  if (allowedValues.length === 0) {
+    return 1;
+  }
+  const idx = Math.floor(Math.random() * allowedValues.length);
+  return allowedValues[idx];
+}
+
+function createDiceItem(
+  id: string,
+  allowedValues: number[],
+  initialValue?: number,
+): DiceItem {
+  const value = initialValue ?? pickRandomAllowedValue(allowedValues);
   return {
     id,
     value,
-    backgroundColor: DICE_FACE_THEMES[value].backgroundColor,
+    backgroundColor: getDiceFaceTheme(value).backgroundColor,
     isRolling: false,
     isLocked: false,
   };
@@ -24,10 +35,11 @@ function createDiceItem(id: string, initialValue?: DiceFaceValue): DiceItem {
 export function useDiceRoll(
   soundEnabled: boolean,
   animationMode: DiceRollAnimationMode = 'full',
+  allowedValues: number[] = [1, 2, 3, 4, 5, 6],
 ) {
   const nextIdRef = useRef(2);
   const [dice, setDice] = useState<DiceItem[]>(() => [
-    createDiceItem('die-1', 1),
+    createDiceItem('die-1', allowedValues, allowedValues[0] ?? 1),
   ]);
   const [rollSessionId, setRollSessionId] = useState(0);
 
@@ -41,6 +53,29 @@ export function useDiceRoll(
   soundEnabledRef.current = soundEnabled;
   const animationModeRef = useRef(animationMode);
   animationModeRef.current = animationMode;
+  const allowedValuesRef = useRef(allowedValues);
+  allowedValuesRef.current = allowedValues;
+
+  // Normalize existing dice values if the allowed preset/custom range changes
+  useEffect(() => {
+    const allowedSet = new Set(allowedValues);
+    setDice(prev => {
+      let changed = false;
+      const next = prev.map(item => {
+        if (allowedSet.has(item.value)) {
+          return item;
+        }
+        changed = true;
+        const replacement = pickRandomAllowedValue(allowedValues);
+        return {
+          ...item,
+          value: replacement,
+          backgroundColor: getDiceFaceTheme(replacement).backgroundColor,
+        };
+      });
+      return changed ? next : prev;
+    });
+  }, [allowedValues]);
 
   useEffect(() => {
     return () => {
@@ -86,16 +121,17 @@ export function useDiceRoll(
     }
     triggerRollHaptic();
 
+    const pool = allowedValuesRef.current;
     setDice(prev =>
       prev.map(item => {
         if (item.isLocked) {
           return item;
         }
-        const nextValue = rollDieValue(1, 6) as DiceFaceValue;
+        const nextValue = pickRandomAllowedValue(pool);
         return {
           ...item,
           value: nextValue,
-          backgroundColor: DICE_FACE_THEMES[nextValue].backgroundColor,
+          backgroundColor: getDiceFaceTheme(nextValue).backgroundColor,
           isRolling: true,
         };
       }),
@@ -162,7 +198,7 @@ export function useDiceRoll(
       }
       const id = `die-${nextIdRef.current}`;
       nextIdRef.current += 1;
-      return [...prev, createDiceItem(id)];
+      return [...prev, createDiceItem(id, allowedValuesRef.current)];
     });
   }, []);
 
@@ -189,17 +225,33 @@ export function useDiceRoll(
     );
   }, []);
 
+  const unlockAllDice = useCallback(() => {
+    setDice(prev =>
+      prev.some(item => item.isLocked)
+        ? prev.map(item => (item.isLocked ? { ...item, isLocked: false } : item))
+        : prev,
+    );
+  }, []);
+
   const resetDiceCount = useCallback(() => {
     if (activeRollingIdsRef.current.size > 0) {
       return;
     }
     nextIdRef.current = 2;
-    setDice(prev => [
-      {
-        ...createDiceItem('die-1', prev[0]?.value ?? 1),
-        isLocked: false,
-      },
-    ]);
+    setDice(prev => {
+      const pool = allowedValuesRef.current;
+      const firstVal = prev[0]?.value;
+      const validFirst =
+        firstVal !== undefined && pool.includes(firstVal)
+          ? firstVal
+          : pool[0] ?? 1;
+      return [
+        {
+          ...createDiceItem('die-1', pool, validFirst),
+          isLocked: false,
+        },
+      ];
+    });
   }, []);
 
   return {
@@ -212,6 +264,7 @@ export function useDiceRoll(
     removeDice,
     resetDiceCount,
     toggleLock,
+    unlockAllDice,
     handleDieSettled,
   };
 }

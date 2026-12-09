@@ -1,12 +1,20 @@
-import type { DiceFaceValue } from '../constants/diceFaces';
-
 export type DiceGridMode = 'auto' | '4col' | '5col';
 
 export type DiceRollAnimationMode = 'full' | 'reduced' | 'none';
 
+export type DiceValuePreset =
+  | '1-4'
+  | '1-6'
+  | '1-8'
+  | '1-10'
+  | '1-12'
+  | '1-20'
+  | '1-100'
+  | 'custom';
+
 export interface DiceItem {
   id: string;
-  value: DiceFaceValue;
+  value: number;
   backgroundColor: string;
   isRolling: boolean;
   isLocked: boolean;

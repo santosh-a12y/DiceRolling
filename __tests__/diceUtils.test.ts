@@ -1,4 +1,9 @@
 import {
+  DICE_VALUE_RANGE_OPTIONS,
+  getAllowedValuesForPreset,
+} from '../src/constants/diceConfig';
+import { DICE_PIP_LAYOUTS, getDiceFaceTheme } from '../src/constants/diceFaces';
+import {
   calculateDiceTotal,
   createDiceList,
   getDiceGridLayout,
@@ -127,6 +132,29 @@ describe('diceUtils', () => {
           expect(totalHeight).toBeCloseTo(height, 6);
         }
       }
+    }
+  });
+
+  test('getAllowedValuesForPreset resolves 1-4..1-100 and custom 0-100 values', () => {
+    expect(DICE_VALUE_RANGE_OPTIONS.map(o => o.preset)).toEqual([
+      '1-4',
+      '1-6',
+      '1-8',
+      '1-10',
+      '1-12',
+      '1-20',
+      '1-100',
+      'custom',
+    ]);
+    expect(getAllowedValuesForPreset('1-4', [])).toEqual([1, 2, 3, 4]);
+    expect(getAllowedValuesForPreset('1-100', [])).toHaveLength(100);
+    expect(getAllowedValuesForPreset('custom', [100, 0, 7, 7, -1, 101])).toEqual(
+      [0, 7, 100],
+    );
+    expect(getDiceFaceTheme(0).backgroundColor).toBe('#475569');
+    expect(getDiceFaceTheme(7).backgroundColor).toBe('#EF4747');
+    for (let n = 1; n <= 9; n += 1) {
+      expect(DICE_PIP_LAYOUTS[n]).toHaveLength(n);
     }
   });
 });

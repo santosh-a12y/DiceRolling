@@ -9,10 +9,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DICE_VALUE_RANGE_OPTIONS } from '../../constants/diceConfig';
 import type {
   DiceDisplayMode,
   DiceGridMode,
   DiceRollAnimationMode,
+  DiceValuePreset,
 } from '../../types/dice';
 
 interface DiceSettingsModalProps {
@@ -20,13 +22,19 @@ interface DiceSettingsModalProps {
   gridMode: DiceGridMode;
   displayMode: DiceDisplayMode;
   animationMode: DiceRollAnimationMode;
+  valuePreset: DiceValuePreset;
+  customValuesCount: number;
   soundEnabled: boolean;
   shakeToRoll: boolean;
+  allowLock: boolean;
   onChangeGridMode: (mode: DiceGridMode) => void;
   onChangeDisplayMode: (mode: DiceDisplayMode) => void;
   onChangeAnimationMode: (mode: DiceRollAnimationMode) => void;
+  onChangeValuePreset: (preset: DiceValuePreset) => void;
+  onOpenCustomValues: () => void;
   onToggleSound: () => void;
   onToggleShakeToRoll: () => void;
+  onToggleAllowLock: () => void;
   onClose: () => void;
 }
 
@@ -60,12 +68,12 @@ const DISPLAY_OPTIONS: Array<{
   {
     mode: 'dots',
     title: 'Dots',
-    subtitle: 'Classic pips',
+    subtitle: '1–9 dots (0, 10+ numbers)',
   },
   {
     mode: 'numbers',
     title: 'Numbers',
-    subtitle: '1 – 6 digits',
+    subtitle: 'Numeric faces',
   },
 ];
 
@@ -96,13 +104,19 @@ export function DiceSettingsModal({
   gridMode,
   displayMode,
   animationMode,
+  valuePreset,
+  customValuesCount,
   soundEnabled,
   shakeToRoll,
+  allowLock,
   onChangeGridMode,
   onChangeDisplayMode,
   onChangeAnimationMode,
+  onChangeValuePreset,
+  onOpenCustomValues,
   onToggleSound,
   onToggleShakeToRoll,
+  onToggleAllowLock,
   onClose,
 }: DiceSettingsModalProps) {
   const insets = useSafeAreaInsets();
@@ -248,8 +262,72 @@ export function DiceSettingsModal({
               </View>
             </View>
 
+            {/* Dice Values Section */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionTitle}>Dice Values</Text>
+                {valuePreset === 'custom' ? (
+                  <Pressable
+                    onPress={onOpenCustomValues}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit custom dice values"
+                    style={styles.editCustomButton}
+                  >
+                    <Text style={styles.editCustomText}>
+                      Edit ({customValuesCount})
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <View style={styles.chipWrap}>
+                {DICE_VALUE_RANGE_OPTIONS.map(option => {
+                  const active = valuePreset === option.preset;
+                  return (
+                    <Pressable
+                      key={option.preset}
+                      onPress={() => {
+                        if (option.preset === 'custom') {
+                          onOpenCustomValues();
+                        } else {
+                          onChangeValuePreset(option.preset);
+                        }
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.valueChip,
+                        active && styles.valueChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.valueChipText,
+                          active && styles.valueChipTextActive,
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
             {/* Controls & Feedback Switches */}
             <View style={styles.section}>
+              <View style={styles.soundRow}>
+                <View style={styles.switchTextBlock}>
+                  <Text style={styles.sectionTitle}>Lock Dice</Text>
+                  <Text style={styles.optionSubtitle}>
+                    Tap a die to lock (turns off tap-to-roll)
+                  </Text>
+                </View>
+                <Switch
+                  value={allowLock}
+                  onValueChange={onToggleAllowLock}
+                  trackColor={{ false: '#D1D5DB', true: '#111827' }}
+                />
+              </View>
               <View style={styles.soundRow}>
                 <Text style={styles.sectionTitle}>Shake to Roll</Text>
                 <Switch
@@ -393,6 +471,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 4,
+    gap: 12,
+  },
+  switchTextBlock: {
+    flex: 1,
+    gap: 2,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  editCustomButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: '#111827',
+  },
+  editCustomText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  valueChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+  },
+  valueChipActive: {
+    borderColor: '#111827',
+    backgroundColor: '#111827',
+  },
+  valueChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  valueChipTextActive: {
+    color: '#FFFFFF',
   },
 });
 

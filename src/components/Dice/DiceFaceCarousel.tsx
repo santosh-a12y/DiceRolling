@@ -24,14 +24,16 @@ interface DiceFaceCarouselProps {
   height: number;
   topSafePadding?: number;
   bottomSafePadding?: number;
-  slotAFace: DiceFaceValue;
-  slotBFace: DiceFaceValue;
+  slotAFace: number;
+  slotBFace: number;
   displayMode?: DiceDisplayMode;
   isRolling: boolean;
+  allowLock?: boolean;
   isAnimatingDie: boolean;
   sharedProgress: SharedValue<number>;
   sharedActiveSlot: SharedValue<0 | 1>;
   onTapRoll: () => void;
+  onToggleLock?: () => void;
 }
 
 export function DiceFaceCarousel({
@@ -43,10 +45,12 @@ export function DiceFaceCarousel({
   slotBFace,
   displayMode = 'dots',
   isRolling,
+  allowLock = false,
   isAnimatingDie,
   sharedProgress,
   sharedActiveSlot,
   onTapRoll,
+  onToggleLock,
 }: DiceFaceCarouselProps) {
   const isAnimating = useSharedValue(isAnimatingDie ? 1 : 0);
 
@@ -54,17 +58,23 @@ export function DiceFaceCarousel({
     isAnimating.value = isAnimatingDie ? 1 : 0;
   }, [isAnimatingDie, isAnimating]);
 
-  // Both tapping and swiping roll the dice (manual face scrubbing disabled)
+  // When Lock Dice is enabled, tapping toggles lock and touch-to-roll gestures are turned off
   const tapGesture = Gesture.Tap()
     .enabled(!isRolling)
     .onEnd((_event, success) => {
       if (success) {
-        scheduleOnRN(onTapRoll);
+        if (allowLock) {
+          if (onToggleLock) {
+            scheduleOnRN(onToggleLock);
+          }
+        } else {
+          scheduleOnRN(onTapRoll);
+        }
       }
     });
 
   const swipeRollGesture = Gesture.Pan()
-    .enabled(!isRolling)
+    .enabled(!isRolling && !allowLock)
     .activeOffsetX([-20, 20])
     .onEnd(event => {
       if (Math.abs(event.translationX) > 20 || Math.abs(event.velocityX) > 250) {
@@ -72,7 +82,9 @@ export function DiceFaceCarousel({
       }
     });
 
-  const composedGesture = Gesture.Race(tapGesture, swipeRollGesture);
+  const composedGesture = allowLock
+    ? tapGesture
+    : Gesture.Race(tapGesture, swipeRollGesture);
 
   // Full-screen right-to-left horizontal translateX sliding for Slot A
   const slotAStyle = useAnimatedStyle(() => {

@@ -1,7 +1,9 @@
-import React, { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+
+const LOCK_ICON = require('../../assets/icons/lock.png');
+const UNLOCK_ICON = require('../../assets/icons/unlock.png');
 import type { SharedValue } from 'react-native-reanimated';
-import type { DiceFaceValue } from '../../constants/diceFaces';
 import type {
   DiceDisplayMode,
   DiceItem,
@@ -26,10 +28,11 @@ export interface SharedRollStep {
   isSliding: boolean;
 }
 
-function pickDifferentFace(exclude: DiceFaceValue): DiceFaceValue {
-  const candidates: DiceFaceValue[] = [1, 2, 3, 4, 5, 6].filter(
-    face => face !== exclude,
-  ) as DiceFaceValue[];
+function pickDifferentFace(exclude: number, allowedValues: number[]): number {
+  const candidates = allowedValues.filter(value => value !== exclude);
+  if (candidates.length === 0) {
+    return allowedValues[0] ?? 1;
+  }
   const idx = Math.floor(Math.random() * candidates.length);
   return candidates[idx];
 }
@@ -44,10 +47,11 @@ interface DicePanelProps {
   isAnyRolling: boolean;
   displayMode: DiceDisplayMode;
   animationMode: DiceRollAnimationMode;
+  allowedValues: number[];
+  allowLock: boolean;
   activeStep: SharedRollStep | null;
   sharedProgress: SharedValue<number>;
   sharedActiveSlot: SharedValue<0 | 1>;
-  showLockControl: boolean;
   onTapRoll: () => void;
   onToggleLock: (id: string) => void;
 }
@@ -62,21 +66,24 @@ function DicePanelInner({
   isAnyRolling,
   displayMode,
   animationMode,
+  allowedValues,
+  allowLock,
   activeStep,
   sharedProgress,
   sharedActiveSlot,
-  showLockControl: _showLockControl,
   onTapRoll,
-  onToggleLock: _onToggleLock,
+  onToggleLock,
 }: DicePanelProps) {
   // Initialize with current rollSessionId so newly added dice do not animate on mount
   const lastSessionRef = useRef(rollSessionId);
-  const displayedRestingFaceRef = useRef<DiceFaceValue>(die.value);
-  const rollStartFaceRef = useRef<DiceFaceValue>(die.value);
-  const sequenceRef = useRef<DiceFaceValue[]>([]);
+  const displayedRestingFaceRef = useRef<number>(die.value);
+  const rollStartFaceRef = useRef<number>(die.value);
+  const sequenceRef = useRef<number[]>([]);
   const participatingSessionRef = useRef<number | null>(null);
   const animationModeRef = useRef(animationMode);
   animationModeRef.current = animationMode;
+  const allowedValuesRef = useRef(allowedValues);
+  allowedValuesRef.current = allowedValues;
 
   if (
     activeStep === null &&
@@ -99,33 +106,34 @@ function DicePanelInner({
       return;
     }
 
+    const pool = allowedValuesRef.current;
     const stepCount = ROLL_STEP_DURATIONS_BY_MODE[mode].length;
     participatingSessionRef.current = rollSessionId;
     const startFace = displayedRestingFaceRef.current;
     rollStartFaceRef.current = startFace;
 
-    const steps: DiceFaceValue[] = [];
+    const steps: number[] = [];
     let prevFace = startFace;
 
     if (mode === 'reduced') {
       // Face-only mode: cycle intermediate faces, then settle onto die.value at the end
       for (let i = 0; i < stepCount; i += 1) {
-        const nextFace = pickDifferentFace(prevFace);
+        const nextFace = pickDifferentFace(prevFace, pool);
         steps.push(nextFace);
         prevFace = nextFace;
       }
       if (steps[steps.length - 1] === die.value) {
-        steps[steps.length - 1] = pickDifferentFace(die.value);
+        steps[steps.length - 1] = pickDifferentFace(die.value, pool);
       }
     } else {
       for (let i = 0; i < stepCount - 1; i += 1) {
-        const nextFace = pickDifferentFace(prevFace);
+        const nextFace = pickDifferentFace(prevFace, pool);
         steps.push(nextFace);
         prevFace = nextFace;
       }
 
       if (prevFace === die.value && steps.length > 0) {
-        steps[steps.length - 1] = pickDifferentFace(die.value);
+        steps[steps.length - 1] = pickDifferentFace(die.value, pool);
       }
 
       steps.push(die.value);
@@ -134,6 +142,10 @@ function DicePanelInner({
     sequenceRef.current = steps;
     displayedRestingFaceRef.current = die.value;
   }, [rollSessionId, die.isLocked, die.value]);
+
+  const handleToggleLock = useCallback(() => {
+    onToggleLock(die.id);
+  }, [die.id, onToggleLock]);
 
   const isRollingThisDie =
     activeStep !== null &&
@@ -170,6 +182,9 @@ function DicePanelInner({
     }
   }
 
+  const badgeSize = width < 110 ? 24 : 32;
+  const iconSize = width < 110 ? 15 : 20;
+
   return (
     <View style={[styles.panel, { width, height }]}>
       <DiceFaceCarousel
@@ -181,29 +196,41 @@ function DicePanelInner({
         slotBFace={slotBFace}
         displayMode={displayMode}
         isRolling={isAnyRolling}
+        allowLock={allowLock}
         isAnimatingDie={isSlidingThisDie}
         sharedProgress={sharedProgress}
         sharedActiveSlot={sharedActiveSlot}
         onTapRoll={onTapRoll}
+        onToggleLock={handleToggleLock}
       />
 
-      {/* Lock button commented out for now
-      {showLockControl ? (
-        <Pressable
-          onPress={() => onToggleLock(die.id)}
-          disabled={isAnyRolling}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={die.isLocked ? 'Unlock die' : 'Lock die'}
+      {allowLock && die.isLocked ? (
+        <View pointerEvents="none" style={styles.lockedFrame} />
+      ) : null}
+
+      {allowLock ? (
+        <View
+          pointerEvents="none"
           style={[
             styles.lockButton,
-            die.isLocked && styles.lockButtonActive,
+            {
+              top: topSafePadding + 8,
+              width: badgeSize,
+              height: badgeSize,
+            },
           ]}
         >
-          <Text style={styles.lockGlyph}>{die.isLocked ? '🔒' : '🔓'}</Text>
-        </Pressable>
+          <Image
+            source={die.isLocked ? LOCK_ICON : UNLOCK_ICON}
+            style={{
+              width: iconSize,
+              height: iconSize,
+              opacity: die.isLocked ? 1 : 0.75,
+            }}
+            resizeMode="contain"
+          />
+        </View>
       ) : null}
-      */}
     </View>
   );
 }
@@ -215,23 +242,22 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+  lockedFrame: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderWidth: 3,
+    borderColor: 'rgba(254, 243, 199, 0.9)',
+    zIndex: 8,
+  },
   lockButton: {
     position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    right: 8,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
-  },
-  lockButtonActive: {
-    backgroundColor: 'rgba(254, 243, 199, 0.92)',
-  },
-  lockGlyph: {
-    fontSize: 14,
   },
 });
 

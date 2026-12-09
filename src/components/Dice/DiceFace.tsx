@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
-  DICE_FACE_THEMES,
   DICE_PIP_LAYOUTS,
   type DiceFaceValue,
+  getDiceFaceTheme,
 } from '../../constants/diceFaces';
 import type { DiceDisplayMode } from '../../types/dice';
 import { DiceDot } from './DiceDot';
@@ -11,7 +11,7 @@ import { DiceDot } from './DiceDot';
 export type { DiceFaceValue };
 
 interface DiceFaceProps {
-  value: DiceFaceValue;
+  value: number;
   width: number;
   height: number;
   topSafePadding?: number;
@@ -29,20 +29,24 @@ export function DiceFace({
   bottomSafePadding = 0,
   displayMode = 'dots',
 }: DiceFaceProps) {
-  const theme = DICE_FACE_THEMES[value];
-  const activeCells = DICE_PIP_LAYOUTS[value];
+  const theme = getDiceFaceTheme(value);
+  const canRenderDots =
+    displayMode === 'dots' && value >= 1 && value <= 9;
+  const activeCells = canRenderDots ? DICE_PIP_LAYOUTS[value] ?? [] : [];
 
   const safeHeight = Math.max(height - topSafePadding - bottomSafePadding, 40);
   const minSide = Math.min(width, safeHeight);
-  const gridSize = Math.round(minSide * 0.62);
+  const gridSize = Math.round(minSide * 0.66);
   const cellSize = gridSize / 3;
-  // Scale dots down slightly when panels are smaller (many dice) and prevent cell overflow
-  const dotRatio = minSide < 120 ? 0.11 : minSide < 200 ? 0.125 : 0.145;
+  // Bold dots while keeping breathing room inside each 3x3 cell
+  const dotRatio = minSide < 120 ? 0.135 : minSide < 200 ? 0.15 : 0.175;
   const dotSize = Math.max(
-    5,
-    Math.min(Math.floor(cellSize * 0.72), Math.round(minSide * dotRatio)),
+    6,
+    Math.min(Math.floor(cellSize * 0.8), Math.round(minSide * dotRatio)),
   );
-  const numberFontSize = Math.max(20, Math.round(minSide * 0.46));
+  const digitCount = String(value).length;
+  const numberScale = digitCount >= 3 ? 0.3 : digitCount === 2 ? 0.38 : 0.46;
+  const numberFontSize = Math.max(13, Math.round(minSide * numberScale));
 
   return (
     <View
@@ -58,8 +62,10 @@ export function DiceFace({
       ]}
       accessibilityLabel={`Dice face ${value}`}
     >
-      {displayMode === 'numbers' ? (
+      {!canRenderDots ? (
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
           style={[
             styles.numberText,
             {

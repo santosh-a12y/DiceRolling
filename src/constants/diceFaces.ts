@@ -1,7 +1,7 @@
 export type DiceFaceValue = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface DiceFaceTheme {
-  value: DiceFaceValue;
+  value: number;
   backgroundColor: string;
   dotColor: string;
 }
@@ -39,13 +39,30 @@ export const DICE_FACE_THEMES: Record<DiceFaceValue, DiceFaceTheme> = {
   },
 };
 
-// Standard 3x3 row-major grid positions (0..8)
-export const DICE_PIP_LAYOUTS: Record<DiceFaceValue, number[]> = {
+const ZERO_FACE_THEME: DiceFaceTheme = {
+  value: 0,
+  backgroundColor: '#475569', // Cool Slate for 0
+  dotColor: '#F8FAFC',
+};
+
+export function getDiceFaceTheme(value: number): DiceFaceTheme {
+  if (value === 0) {
+    return ZERO_FACE_THEME;
+  }
+  const normalized = ((((value - 1) % 6) + 6) % 6) + 1;
+  return DICE_FACE_THEMES[normalized as DiceFaceValue];
+}
+
+// Standard 3x3 row-major grid positions (0..8) supporting 1 to 9 dots
+export const DICE_PIP_LAYOUTS: Record<number, number[]> = {
   1: [4],
-  2: [0, 8], // Top-left to bottom-right diagonal (matching reference recording)
+  2: [0, 8], // Top-left to bottom-right diagonal
   3: [0, 4, 8], // Diagonal 3 dots
   4: [0, 2, 6, 8], // Four corners
   5: [0, 2, 4, 6, 8], // Four corners + center
   6: [0, 2, 3, 5, 6, 8], // Two vertical columns of 3 dots
+  7: [0, 2, 3, 4, 5, 6, 8], // Two vertical columns + center
+  8: [0, 1, 2, 3, 5, 6, 7, 8], // Outer ring of 8 dots
+  9: [0, 1, 2, 3, 4, 5, 6, 7, 8], // Full 3x3 grid of 9 dots
 };
 
