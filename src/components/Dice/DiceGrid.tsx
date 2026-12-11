@@ -59,6 +59,7 @@ export function DiceGrid({
   onTapRoll,
   onToggleLock,
 }: DiceGridProps) {
+  const showLockControl = allowLock && dice.length > 1;
   const { cols, rows } = getMultiPanelGridShape(
     dice.length,
     width,
@@ -267,7 +268,7 @@ export function DiceGrid({
                   displayMode={displayMode}
                   animationMode={animationMode}
                   allowedValues={allowedValues}
-                  allowLock={allowLock}
+                  allowLock={showLockControl}
                   activeStep={activeStep}
                   sharedProgress={sharedProgress}
                   sharedActiveSlot={sharedActiveSlot}

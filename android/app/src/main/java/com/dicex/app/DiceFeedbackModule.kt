@@ -6,19 +6,13 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
+import android.media.SoundPool
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.modules.core.DeviceEventManagerModule
-import kotlin.math.PI
-import kotlin.math.exp
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 class DiceFeedbackModule(private val reactContext: ReactApplicationContext) :
@@ -27,15 +21,21 @@ class DiceFeedbackModule(private val reactContext: ReactApplicationContext) :
   private var sensorManager: SensorManager? = null
   private var lastShakeMs: Long = 0L
   private var isListening = false
-  private var rollTrack: AudioTrack? = null
-  private val rollPcm: ShortArray by lazy {
-    buildNaturalDicePcm(doubleArrayOf(0.02, 0.16, 0.34, 0.56, 0.84, 1.18, 1.62, 2.15), 2.35)
-  }
-  private val settlePcm: ShortArray by lazy {
-    buildNaturalDicePcm(doubleArrayOf(0.0), 0.09)
-  }
+  private val audioLock = Any()
+  private var soundPool: SoundPool? = null
+  private var rollSoundId: Int = 0
+  private var isRollSoundLoaded = false
+  private var pendingPlay = false
+  private var activeStreamId: Int = 0
 
   override fun getName(): String = "DiceFeedbackModule"
+
+  override fun initialize() {
+    super.initialize()
+    synchronized(audioLock) {
+      ensureSoundPoolLocked()
+    }
+  }
 
   @ReactMethod
   fun addListener(eventName: String) {
@@ -86,23 +86,26 @@ class DiceFeedbackModule(private val reactContext: ReactApplicationContext) :
 
   @ReactMethod
   fun playRollSound() {
-    playPcmAsync(rollPcm)
+    playDiceTune()
   }
 
   @ReactMethod
   fun playSettleSound() {
-    stopRollSound()
-    playPcmAsync(settlePcm)
+    playDiceTune()
   }
 
   @ReactMethod
   fun stopRollSound() {
-    try {
-      rollTrack?.stop()
-      rollTrack?.release()
-    } catch (_: Exception) {
-    } finally {
-      rollTrack = null
+    synchronized(audioLock) {
+      pendingPlay = false
+      val streamId = activeStreamId
+      activeStreamId = 0
+      if (streamId != 0) {
+        try {
+          soundPool?.stop(streamId)
+        } catch (_: Exception) {
+        }
+      }
     }
   }
 
@@ -121,70 +124,76 @@ class DiceFeedbackModule(private val reactContext: ReactApplicationContext) :
     }
   }
 
-  private fun buildNaturalDicePcm(offsetsSec: DoubleArray, durationSec: Double): ShortArray {
-    val sampleRate = 22050
-    val totalSamples = (sampleRate * durationSec).toInt()
-    val pcm = ShortArray(totalSamples)
-    var rng = -1640531527 // 0x9E3779B9
+  private fun ensureSoundPoolLocked(): SoundPool? {
+    soundPool?.let { return it }
+    return try {
+      val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_GAME)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
 
-    for (c in offsetsSec.indices) {
-      val startSample = (offsetsSec[c] * sampleRate).toInt()
-      val burstLen = (sampleRate * 0.045).toInt()
-      val baseFreq = 260.0 + (c % 4) * 55.0
-      val gain = 1.0 - c * 0.04
+      val pool = SoundPool.Builder()
+        .setMaxStreams(2)
+        .setAudioAttributes(attributes)
+        .build()
 
-      for (i in 0 until burstLen) {
-        val idx = startSample + i
-        if (idx >= totalSamples) break
-        rng = rng * 1664525 + 1013904223
-        val noise = ((rng ushr 16) / 32767.5) - 1.0
-        val t = i.toDouble() / sampleRate.toDouble()
-        val env = exp(-t * 85.0) * (1.0 - exp(-t * 900.0))
-        val woodBody = sin(2.0 * PI * baseFreq * t) * 0.55 +
-          sin(2.0 * PI * (baseFreq * 1.48) * t) * 0.25
-        val crispNoise = noise * exp(-t * 180.0) * 0.25
-        val sample = ((woodBody + crispNoise) * env * gain * 9500.0).toInt()
-        val mixed = pcm[idx].toInt() + sample
-        pcm[idx] = max(-32767, min(32767, mixed)).toShort()
+      pool.setOnLoadCompleteListener { loadedPool, sampleId, status ->
+        synchronized(audioLock) {
+          if (status == 0 && sampleId == rollSoundId && loadedPool === soundPool) {
+            isRollSoundLoaded = true
+            if (pendingPlay) {
+              pendingPlay = false
+              playLoadedSoundLocked(loadedPool)
+            }
+          }
+        }
       }
+
+      soundPool = pool
+      isRollSoundLoaded = false
+      rollSoundId = pool.load(reactContext, R.raw.dice_roll, 1)
+      pool
+    } catch (_: Exception) {
+      null
     }
-    return pcm
   }
 
-  private fun playPcmAsync(pcm: ShortArray) {
-    Thread {
+  private fun playLoadedSoundLocked(pool: SoundPool) {
+    if (activeStreamId != 0) {
       try {
-        stopRollSound()
-        val sampleRate = 22050
-        val track = AudioTrack.Builder()
-          .setAudioAttributes(
-            AudioAttributes.Builder()
-              .setUsage(AudioAttributes.USAGE_GAME)
-              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-              .build()
-          )
-          .setAudioFormat(
-            AudioFormat.Builder()
-              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-              .setSampleRate(sampleRate)
-              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-              .build()
-          )
-          .setBufferSizeInBytes(pcm.size * 2)
-          .setTransferMode(AudioTrack.MODE_STATIC)
-          .build()
-
-        track.write(pcm, 0, pcm.size)
-        track.play()
-        rollTrack = track
+        pool.stop(activeStreamId)
       } catch (_: Exception) {
       }
-    }.start()
+    }
+    activeStreamId = pool.play(rollSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
+  }
+
+  private fun playDiceTune() {
+    synchronized(audioLock) {
+      val pool = ensureSoundPoolLocked() ?: return
+      if (!isRollSoundLoaded || rollSoundId == 0) {
+        pendingPlay = true
+        return
+      }
+      pendingPlay = false
+      playLoadedSoundLocked(pool)
+    }
   }
 
   override fun invalidate() {
     stopShakeDetection()
-    stopRollSound()
+    synchronized(audioLock) {
+      pendingPlay = false
+      activeStreamId = 0
+      isRollSoundLoaded = false
+      rollSoundId = 0
+      try {
+        soundPool?.release()
+      } catch (_: Exception) {
+      } finally {
+        soundPool = null
+      }
+    }
     super.invalidate()
   }
 }

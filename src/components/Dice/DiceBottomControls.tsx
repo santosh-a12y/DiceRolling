@@ -10,6 +10,7 @@ interface DiceBottomControlsProps {
   showRollingText?: boolean;
   allLocked: boolean;
   onRoll: () => void;
+  onUnlockBehindRoll?: () => void;
   onAddDice: () => void;
   onRemoveDice: () => void;
   onResetDiceCount: () => void;
@@ -23,6 +24,7 @@ export function DiceBottomControls({
   showRollingText = false,
   allLocked,
   onRoll,
+  onUnlockBehindRoll,
   onAddDice,
   onRemoveDice,
   onResetDiceCount,
@@ -31,7 +33,9 @@ export function DiceBottomControls({
   const canRemove = diceCount > MIN_DICE_COUNT && !isRolling;
   const canAdd = diceCount < MAX_DICE_COUNT && !isRolling;
   const canReset = diceCount > MIN_DICE_COUNT && !isRolling;
-  const canRoll = !isRolling && !allLocked;
+  const canPressRollButton = !isRolling && (!allLocked || Boolean(onUnlockBehindRoll));
+  const handlePressRollButton =
+    allLocked && onUnlockBehindRoll ? onUnlockBehindRoll : onRoll;
   const hideStatusRow = isRolling && !showRollingText;
 
   return (
@@ -66,14 +70,16 @@ export function DiceBottomControls({
         {/* Roll Button */}
         <View style={styles.buttonSlot}>
           <Pressable
-            onPress={onRoll}
-            disabled={!canRoll}
+            onPress={handlePressRollButton}
+            disabled={!canPressRollButton}
             accessibilityRole="button"
-            accessibilityLabel="Roll dice"
+            accessibilityLabel={
+              allLocked ? 'Unlock die behind roll button' : 'Roll dice'
+            }
             style={({ pressed }) => [
               styles.circleButton,
-              !canRoll && styles.disabledButton,
-              pressed && canRoll && styles.pressed,
+              !canPressRollButton && styles.disabledButton,
+              pressed && canPressRollButton && styles.pressed,
             ]}
           >
             <DiceIcon />

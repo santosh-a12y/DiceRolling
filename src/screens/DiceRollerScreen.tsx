@@ -28,6 +28,7 @@ import type {
   DiceRollAnimationMode,
   DiceValuePreset,
 } from '../types/dice';
+import { getMultiPanelGridShape } from '../utils/diceUtils';
 
 const GRID_MODE_STORAGE_KEY = '@dicex/dice_grid_mode';
 const DISPLAY_MODE_STORAGE_KEY = '@dicex/dice_display_mode';
@@ -243,6 +244,30 @@ export function DiceRollerScreen() {
     rollDice();
   }, [isAnyRolling, allLocked, dice.length, animationMode, valuePreset, rollDice]);
 
+  const handleUnlockBehindRoll = useCallback(() => {
+    if (isAnyRolling || !allLocked) {
+      return;
+    }
+    const { cols, rows } = getMultiPanelGridShape(
+      dice.length,
+      layoutSize.width,
+      layoutSize.height,
+      gridMode,
+    );
+    const targetDie = dice[(rows - 1) * cols];
+    if (targetDie) {
+      toggleLock(targetDie.id);
+    }
+  }, [
+    isAnyRolling,
+    allLocked,
+    dice,
+    layoutSize.width,
+    layoutSize.height,
+    gridMode,
+    toggleLock,
+  ]);
+
   useShakeDetection({
     enabled: shakeToRoll,
     onShake: handleRoll,
@@ -288,6 +313,7 @@ export function DiceRollerScreen() {
           showRollingText={animationMode === 'none'}
           allLocked={allLocked}
           onRoll={handleRoll}
+          onUnlockBehindRoll={handleUnlockBehindRoll}
           onAddDice={addDice}
           onRemoveDice={removeDice}
           onResetDiceCount={resetDiceCount}

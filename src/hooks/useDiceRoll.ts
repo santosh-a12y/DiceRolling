@@ -210,7 +210,13 @@ export function useDiceRoll(
       if (prev.length <= MIN_DICE_COUNT) {
         return prev;
       }
-      return prev.slice(0, prev.length - 1);
+      const next = prev.slice(0, prev.length - 1);
+      if (next.length <= 1) {
+        return next.map(item =>
+          item.isLocked ? { ...item, isLocked: false } : item,
+        );
+      }
+      return next;
     });
   }, []);
 

@@ -379,7 +379,7 @@ export function DiceSettingsModal({
                 <View style={styles.switchTextBlock}>
                   <Text style={styles.sectionTitle}>Lock Dice</Text>
                   <Text style={styles.optionSubtitle}>
-                    Tap a die to lock (turns off tap-to-roll)
+                    Tap a die to lock (2+ dice, turns off tap-to-roll)
                   </Text>
                 </View>
                 <Switch

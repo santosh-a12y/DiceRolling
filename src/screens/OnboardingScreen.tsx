@@ -161,8 +161,10 @@ export function OnboardingScreen({
       <View style={styles.footer}>
         <OnboardingPagination
           count={slides.length}
+          activeIndex={activeIndex}
           progress={progress}
-          activeColor={activeSlide.accentColor}
+          inputRange={inputRange}
+          accentColors={accentColors}
           onPress={handlePaginationPress}
         />
 
