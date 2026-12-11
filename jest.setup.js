@@ -5,6 +5,39 @@ jest.mock(
   () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
+jest.mock('@react-native-firebase/app', () => ({
+  getApps: jest.fn(() => []),
+}));
+
+jest.mock('@react-native-firebase/crashlytics', () => ({
+  getCrashlytics: jest.fn(() => ({})),
+  crash: jest.fn(),
+  log: jest.fn(),
+  recordError: jest.fn(),
+  setAttribute: jest.fn(() => Promise.resolve(null)),
+  setCrashlyticsCollectionEnabled: jest.fn(() => Promise.resolve(null)),
+  setUserId: jest.fn(() => Promise.resolve(null)),
+}));
+
+jest.mock('@react-native-firebase/analytics', () => ({
+  getAnalytics: jest.fn(() => ({})),
+  logAppOpen: jest.fn(() => Promise.resolve()),
+  logEvent: jest.fn(() => Promise.resolve()),
+  setAnalyticsCollectionEnabled: jest.fn(() => Promise.resolve()),
+  setUserId: jest.fn(() => Promise.resolve()),
+  setUserProperties: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('@react-native-firebase/remote-config', () => ({
+  getRemoteConfig: jest.fn(() => ({
+    defaultConfig: {},
+    settings: { minimumFetchIntervalMillis: 0, fetchTimeoutMillis: 10000 },
+  })),
+  fetchAndActivate: jest.fn(() => Promise.resolve(false)),
+  getBoolean: jest.fn(() => false),
+  getString: jest.fn(() => ''),
+}));
+
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn, ...args) => fn(...args),
   scheduleOnUI: (fn, ...args) => fn(...args),

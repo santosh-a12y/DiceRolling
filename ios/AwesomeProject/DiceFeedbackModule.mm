@@ -205,5 +205,11 @@ RCT_EXPORT_METHOD(triggerImpact:(NSString *)style) {
   });
 }
 
+RCT_EXPORT_METHOD(getAppVersion:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+  NSString *version = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+  resolve(version ?: @"0.0.1");
+}
+
 @end
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "60466721125",
+    "project_id": "dicex-a686b",
+    "storage_bucket": "dicex-a686b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:60466721125:android:42f2036b00e3aa1209b18c",
+        "android_client_info": {
+          "package_name": "com.dicex.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDtLQMX8-P7M59aPLydpSUcwNj4th9OSn0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

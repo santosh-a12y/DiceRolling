@@ -1,0 +1,80 @@
+{
+  "parameters": {
+    "android_update_enabled": {
+      "defaultValue": { "value": "false" },
+      "valueType": "BOOLEAN",
+      "description": "Enable or disable the update dialog on Android"
+    },
+    "android_latest_version": {
+      "defaultValue": { "value": "1.0" },
+      "valueType": "STRING",
+      "description": "Latest Android app version available on Google Play"
+    },
+    "android_min_version": {
+      "defaultValue": { "value": "1.0" },
+      "valueType": "STRING",
+      "description": "Minimum supported Android app version; lower versions force an update"
+    },
+    "android_force_update": {
+      "defaultValue": { "value": "false" },
+      "valueType": "BOOLEAN",
+      "description": "Force Android users to update without a Later button"
+    },
+    "android_update_title": {
+      "defaultValue": { "value": "Update Available" },
+      "valueType": "STRING",
+      "description": "Android update dialog title"
+    },
+    "android_update_message": {
+      "defaultValue": {
+        "value": "A new version of DiceX is available on Google Play with improvements and fixes."
+      },
+      "valueType": "STRING",
+      "description": "Android update dialog message"
+    },
+    "android_store_url": {
+      "defaultValue": {
+        "value": "https://play.google.com/store/apps/details?id=com.dicex.app"
+      },
+      "valueType": "STRING",
+      "description": "Google Play Store URL for Android update action"
+    },
+    "ios_update_enabled": {
+      "defaultValue": { "value": "false" },
+      "valueType": "BOOLEAN",
+      "description": "Enable or disable the update dialog on iOS"
+    },
+    "ios_latest_version": {
+      "defaultValue": { "value": "1.0" },
+      "valueType": "STRING",
+      "description": "Latest iOS app version available on the App Store"
+    },
+    "ios_min_version": {
+      "defaultValue": { "value": "1.0" },
+      "valueType": "STRING",
+      "description": "Minimum supported iOS app version; lower versions force an update"
+    },
+    "ios_force_update": {
+      "defaultValue": { "value": "false" },
+      "valueType": "BOOLEAN",
+      "description": "Force iOS users to update without a Later button"
+    },
+    "ios_update_title": {
+      "defaultValue": { "value": "Update Available" },
+      "valueType": "STRING",
+      "description": "iOS update dialog title"
+    },
+    "ios_update_message": {
+      "defaultValue": {
+        "value": "A new version of DiceX is available on the App Store with improvements and fixes."
+      },
+      "valueType": "STRING",
+      "description": "iOS update dialog message"
+    },
+    "ios_store_url": {
+      "defaultValue": { "value": "https://apps.apple.com/app/dicex" },
+      "valueType": "STRING",
+      "description": "App Store URL for iOS update action"
+    }
+  }
+}

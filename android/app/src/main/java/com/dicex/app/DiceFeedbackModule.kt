@@ -9,6 +9,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -108,6 +109,16 @@ class DiceFeedbackModule(private val reactContext: ReactApplicationContext) :
   @ReactMethod
   fun triggerImpact(@Suppress("UNUSED_PARAMETER") style: String) {
     // Android uses React Native Vibration API fallback on JS side
+  }
+
+  @ReactMethod
+  fun getAppVersion(promise: Promise) {
+    try {
+      val info = reactContext.packageManager.getPackageInfo(reactContext.packageName, 0)
+      promise.resolve(info.versionName ?: "0.0.1")
+    } catch (_: Exception) {
+      promise.resolve("0.0.1")
+    }
   }
 
   private fun buildNaturalDicePcm(offsetsSec: DoubleArray, durationSec: Double): ShortArray {

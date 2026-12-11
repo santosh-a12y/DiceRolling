@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -10,6 +11,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DICE_VALUE_RANGE_OPTIONS } from '../../constants/diceConfig';
+import {
+  isFirebaseReady,
+  recordAppError,
+  triggerTestCrash,
+} from '../../services/firebaseService';
 import type {
   DiceDisplayMode,
   DiceGridMode,
@@ -120,6 +126,58 @@ export function DiceSettingsModal({
   onClose,
 }: DiceSettingsModalProps) {
   const insets = useSafeAreaInsets();
+  const [devToolsUnlocked, setDevToolsUnlocked] = useState(__DEV__);
+  const headerTapCountRef = useRef(0);
+
+  const handleHeaderTap = () => {
+    if (devToolsUnlocked) {
+      return;
+    }
+    headerTapCountRef.current += 1;
+    if (headerTapCountRef.current >= 7) {
+      setDevToolsUnlocked(true);
+    }
+  };
+
+  const handleTestNonFatal = () => {
+    if (!isFirebaseReady()) {
+      Alert.alert(
+        'Firebase Not Ready',
+        'Firebase is not initialized yet. Verify google-services.json / GoogleService-Info.plist and rebuild.',
+      );
+      return;
+    }
+    recordAppError(
+      new Error('DiceX manual test non-fatal error'),
+      'Settings.CrashlyticsTest',
+    );
+    Alert.alert(
+      'Non-Fatal Error Sent',
+      'Recorded a test non-fatal error to Firebase Crashlytics.',
+    );
+  };
+
+  const handleTestFatalCrash = () => {
+    if (!isFirebaseReady()) {
+      Alert.alert(
+        'Firebase Not Ready',
+        'Firebase is not initialized yet. Verify google-services.json / GoogleService-Info.plist and rebuild.',
+      );
+      return;
+    }
+    Alert.alert(
+      'Trigger Test Crash?',
+      'The app will close now. Reopen the app once after it crashes so Crashlytics uploads the report.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Crash Now',
+          style: 'destructive',
+          onPress: () => triggerTestCrash(),
+        },
+      ],
+    );
+  };
 
   return (
     <Modal
@@ -137,7 +195,9 @@ export function DiceSettingsModal({
           onPress={() => {}}
         >
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Settings</Text>
+            <Pressable onPress={handleHeaderTap}>
+              <Text style={styles.headerTitle}>Settings</Text>
+            </Pressable>
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
@@ -345,6 +405,34 @@ export function DiceSettingsModal({
                 />
               </View>
             </View>
+
+            {devToolsUnlocked ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Crashlytics Test</Text>
+                <View style={styles.segmentedRow}>
+                  <Pressable
+                    onPress={handleTestNonFatal}
+                    accessibilityRole="button"
+                    accessibilityLabel="Send test non-fatal error"
+                    style={styles.devButtonSecondary}
+                  >
+                    <Text style={styles.devButtonSecondaryText}>
+                      Test Non-Fatal
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleTestFatalCrash}
+                    accessibilityRole="button"
+                    accessibilityLabel="Trigger test fatal crash"
+                    style={styles.devButtonDanger}
+                  >
+                    <Text style={styles.devButtonDangerText}>
+                      Test Fatal Crash
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -517,6 +605,36 @@ const styles = StyleSheet.create({
   },
   valueChipTextActive: {
     color: '#FFFFFF',
+  },
+  devButtonSecondary: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#F9FAFB',
+  },
+  devButtonSecondaryText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  devButtonDanger: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#EF4444',
+    backgroundColor: '#FEE2E2',
+  },
+  devButtonDangerText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#991B1B',
   },
 });
 

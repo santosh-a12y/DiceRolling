@@ -18,6 +18,10 @@ import {
 } from '../constants/diceConfig';
 import { useDiceRoll } from '../hooks/useDiceRoll';
 import { useShakeDetection } from '../hooks/useShakeDetection';
+import {
+  logCrashBreadcrumb,
+  trackAnalyticsEvent,
+} from '../services/firebaseService';
 import type {
   DiceDisplayMode,
   DiceGridMode,
@@ -222,9 +226,26 @@ export function DiceRollerScreen() {
     });
   }, [unlockAllDice]);
 
+  const allLocked = dice.every(item => item.isLocked);
+
+  const handleRoll = useCallback(() => {
+    if (isAnyRolling || allLocked) {
+      return;
+    }
+    logCrashBreadcrumb(
+      `Roll dice count=${dice.length} mode=${animationMode} preset=${valuePreset}`,
+    );
+    trackAnalyticsEvent('dice_rolled', {
+      dice_count: dice.length,
+      animation_mode: animationMode,
+      value_preset: valuePreset,
+    });
+    rollDice();
+  }, [isAnyRolling, allLocked, dice.length, animationMode, valuePreset, rollDice]);
+
   useShakeDetection({
     enabled: shakeToRoll,
-    onShake: rollDice,
+    onShake: handleRoll,
   });
 
   const handleLayout = (event: LayoutChangeEvent) => {
@@ -233,8 +254,6 @@ export function DiceRollerScreen() {
       setLayoutSize({ width, height });
     }
   };
-
-  const allLocked = dice.every(item => item.isLocked);
 
   return (
     <View style={styles.root} onLayout={handleLayout}>
@@ -254,7 +273,7 @@ export function DiceRollerScreen() {
         rollSessionId={rollSessionId}
         isAnyRolling={isAnyRolling}
         onDieSettled={handleDieSettled}
-        onTapRoll={rollDice}
+        onTapRoll={handleRoll}
         onToggleLock={toggleLock}
       />
 
@@ -268,7 +287,7 @@ export function DiceRollerScreen() {
           isRolling={isAnyRolling}
           showRollingText={animationMode === 'none'}
           allLocked={allLocked}
-          onRoll={rollDice}
+          onRoll={handleRoll}
           onAddDice={addDice}
           onRemoveDice={removeDice}
           onResetDiceCount={resetDiceCount}
